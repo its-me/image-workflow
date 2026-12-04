@@ -63,9 +63,9 @@ jobs:
           set -eu
           known='[
             {"platform":"linux/amd64",   "runner":"ubuntu-latest",    "qemu":false, "arch":"amd64",   "variant":null},
-            {"platform":"linux/arm64",   "runner":"ubuntu-24.04-arm", "qemu":false, "arch":"arm64",   "variant":"v8"},
-            {"platform":"linux/arm/v7",  "runner":"ubuntu-24.04-arm", "qemu":true,  "arch":"arm",     "variant":"v7"},
-            {"platform":"linux/arm/v6",  "runner":"ubuntu-24.04-arm", "qemu":true,  "arch":"arm",     "variant":"v6"},
+            {"platform":"linux/arm64",   "runner":"ubuntu-26.04-arm", "qemu":false, "arch":"arm64",   "variant":"v8"},
+            {"platform":"linux/arm/v7",  "runner":"ubuntu-26.04-arm", "qemu":true,  "arch":"arm",     "variant":"v7"},
+            {"platform":"linux/arm/v6",  "runner":"ubuntu-26.04-arm", "qemu":true,  "arch":"arm",     "variant":"v6"},
             {"platform":"linux/386",     "runner":"ubuntu-latest",    "qemu":true,  "arch":"386",     "variant":null},
             {"platform":"linux/ppc64le", "runner":"ubuntu-latest",    "qemu":true,  "arch":"ppc64le", "variant":null},
             {"platform":"linux/s390x",   "runner":"ubuntu-latest",    "qemu":true,  "arch":"s390x",   "variant":null},
