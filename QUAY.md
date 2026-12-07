@@ -15,7 +15,7 @@ Source: [github.com/its-me/image-workflow](https://github.com/its-me/image-workf
 
 ## Platforms
 
-`X.Y.Z`, `latest`, `chain-*`: `linux/amd64` · `linux/arm64` · `linux/arm/v7` · `linux/arm/v6` · `linux/386` · `linux/ppc64le` · `linux/s390x` · `linux/riscv64`
+`X.Y.Z`, `latest`, `chain-*`: `linux/amd64` · `linux/arm64` · `linux/arm/v7` · `linux/arm/v6` · `linux/arm/v5` · `linux/386` · `linux/ppc64le` · `linux/riscv64` · `linux/s390x`
 
 `simple*`: `linux/amd64` only
 

@@ -60,24 +60,32 @@ jobs:
       - name: Resolve platforms
         id: platforms
         run: |
-          set -eu
+          set -euo pipefail
           known='[
             {"platform":"linux/amd64",   "runner":"ubuntu-latest",    "qemu":false, "arch":"amd64",   "variant":null},
             {"platform":"linux/arm64",   "runner":"ubuntu-26.04-arm", "qemu":false, "arch":"arm64",   "variant":"v8"},
             {"platform":"linux/arm/v7",  "runner":"ubuntu-26.04-arm", "qemu":true,  "arch":"arm",     "variant":"v7"},
             {"platform":"linux/arm/v6",  "runner":"ubuntu-26.04-arm", "qemu":true,  "arch":"arm",     "variant":"v6"},
+            {"platform":"linux/arm/v5",  "runner":"ubuntu-26.04-arm", "qemu":true,  "arch":"arm",     "variant":"v5"},
             {"platform":"linux/386",     "runner":"ubuntu-latest",    "qemu":true,  "arch":"386",     "variant":null},
             {"platform":"linux/ppc64le", "runner":"ubuntu-latest",    "qemu":true,  "arch":"ppc64le", "variant":null},
-            {"platform":"linux/s390x",   "runner":"ubuntu-latest",    "qemu":true,  "arch":"s390x",   "variant":null},
-            {"platform":"linux/riscv64", "runner":"ubuntu-latest",    "qemu":true,  "arch":"riscv64", "variant":null}
+            {"platform":"linux/riscv64", "runner":"ubuntu-latest",    "qemu":true,  "arch":"riscv64", "variant":null},
+            {"platform":"linux/s390x",   "runner":"ubuntu-latest",    "qemu":true,  "arch":"s390x",   "variant":null}
           ]'
 
+          # Some manifests omit arm64's v8 variant, so it is filled in before matching.
           available=$(docker buildx imagetools inspect "busybox:latest" --raw \
-            | jq -c '[.manifests[].platform | select(.os == "linux") | {arch: .architecture, variant: (.variant // null)}]')
+            | jq -c '[.manifests[].platform | select(.os == "linux")
+                | {arch: .architecture, variant: (.variant // (if .architecture == "arm64" then "v8" else null end))}]')
 
           matrix=$(jq -nc --argjson known "$known" --argjson avail "$available" \
             '{include: [$known[] | select(. as $k | $avail | any(.arch == $k.arch and .variant == $k.variant)) | {platform, runner, qemu}]}')
 
+          if [ "$(jq '.include | length' <<<"$matrix")" -eq 0 ]; then
+            echo "::error::no known linux platforms published for busybox:latest" >&2
+            exit 1
+          fi
+          echo "platforms: $(jq -c '[.include[].platform]' <<<"$matrix")"
           echo "base_matrix=$matrix" >> "$GITHUB_OUTPUT"
 
   build:
@@ -143,15 +151,34 @@ jobs:
     permissions:
       contents: read
       packages: write
+      actions: read
     outputs:
       tags: ${{ steps.tags.outputs.list }}
     steps:
+      # actions/download-artifact only sees the first 1000 artifacts of a run,
+      # so a pattern download can silently miss platforms once a repository
+      # builds many images per run. Each expected artifact is looked up by its
+      # exact name instead, and a missing one fails the job.
       - name: Download digests
-        uses: actions/download-artifact@v8
-        with:
-          path: /tmp/digests
-          pattern: single-stage-digest-*
-          merge-multiple: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MATRIX: ${{ needs.resolve-version.outputs.base_matrix }}
+          PREFIX: single-stage-digest
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/digests
+          for platform in $(jq -r '.include[].platform' <<<"$MATRIX"); do
+            name="$PREFIX-${platform//\//-}"
+            id=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=$name" --jq '.artifacts[0].id // empty')
+            if [ -z "$id" ]; then
+              echo "::error::digest artifact $name not found" >&2
+              exit 1
+            fi
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > /tmp/digest.zip
+            unzip -oq /tmp/digest.zip -d /tmp/digests
+          done
+          rm -f /tmp/digest.zip
+          ls /tmp/digests
 
       - name: Log in to GHCR
         uses: docker/login-action@v4
