@@ -26,7 +26,7 @@ None of the build workflows trigger on ordinary pushes or PRs — every build is
 
 ### workflow (Release)
 
-The foundational workflow. Builds `Dockerfile` (single Dockerfile, no inheritance), matrix over 8 platforms, push-by-digest to GHCR, assemble into a multi-arch manifest, then copy to Docker Hub and Quay.io. Mirrors the structure used in `image.zizmor`.
+The foundational workflow. Builds `Dockerfile` (single Dockerfile, no inheritance), matrix over 9 platforms, push-by-digest to GHCR, assemble into a multi-arch manifest, then copy to Docker Hub and Quay.io. Mirrors the structure used in `image.zizmor`.
 
 **Tags:** `<version>` always; additionally the bare `latest` tag when the version is the highest stable upstream release (compared via `sort -V`).
 
@@ -35,10 +35,10 @@ The foundational workflow. Builds `Dockerfile` (single Dockerfile, no inheritanc
 Demonstrates a multi-stage image chain built on top of `workflow`'s output.
 
 **Job chain:**
-1. `build-link-1` (matrix: 8 platforms) — builds `Dockerfile.chain-link-1` (`FROM ghcr.io/its-me/workflow:latest`), pushes by digest to GHCR
+1. `build-link-1` (matrix: 9 platforms) — builds `Dockerfile.chain-link-1` (`FROM ghcr.io/its-me/workflow:latest`), pushes by digest to GHCR
 2. `assemble-link-1` — collects digests, creates multi-arch manifest in GHCR
 3. `push-link-1-hub` / `push-link-1-quay` — copies manifest to Docker Hub and Quay.io
-4. `build-link-2` (matrix: 8 platforms) — builds `Dockerfile.chain-link-2` (`FROM ghcr.io/its-me/workflow:chain-link-1`), pushes by digest
+4. `build-link-2` (matrix: 9 platforms) — builds `Dockerfile.chain-link-2` (`FROM ghcr.io/its-me/workflow:chain-link-1`), pushes by digest
 5. `assemble-link-2` — creates multi-arch manifest for link 2 in GHCR
 6. `push-link-2-hub` / `push-link-2-quay` — copies manifest to Docker Hub and Quay.io
 
@@ -68,7 +68,8 @@ Lints this repository's own GitHub Actions workflows for security issues using [
 - **Version resolution:** a `resolve-version` job derives the version from the pushed tag (`refs/tags/vX.Y.Z`) or the `workflow_dispatch` `tag` input, rejects anything that isn't a dotted number, then computes `is_latest` by comparing against the highest stable `its-me/dummy.releases` release via `sort -V`. Upstream is the reference rather than this repo's tags because several versions may build concurrently and tags only appear once a release succeeds.
 - **Run naming / concurrency:** `run-name` shows the tag being built, and a `<workflow>-<tag>` concurrency group queues duplicate runs of the same version instead of running them in parallel.
 - **Runners:** `resolve-version` (workflow, chain) uses `ubuntu-latest`, since resolving the platform matrix needs `docker buildx imagetools inspect`; matrix build jobs use `ubuntu-latest` or `ubuntu-26.04-arm` (native) with QEMU for the rest; assemble jobs use `ubuntu-latest` (need Docker daemon for `setup-buildx-action`); deploy jobs use `ubuntu-slim` (`imagetools create` works via registry API without a daemon).
-- **Platforms** (workflow, chain): resolved at run time from `busybox:latest`'s upstream manifest against a known list of `linux/amd64`, `linux/arm64`, `linux/arm/v7`, `linux/arm/v6`, `linux/386`, `linux/ppc64le`, `linux/s390x`, `linux/riscv64` — mirrors the dynamic platform-matrix pattern used in `image.debian`/`image.alpine`. In `chain`, both `build-link-1` and `build-link-2` reuse the single matrix resolved in `resolve-version` rather than re-inspecting their own (internally-published) parent image.
+- **Platforms** (workflow, chain): resolved at run time from `busybox:latest`'s upstream manifest against a known list of `linux/amd64`, `linux/arm64`, `linux/arm/v7`, `linux/arm/v6`, `linux/arm/v5`, `linux/386`, `linux/ppc64le`, `linux/riscv64`, `linux/s390x` — mirrors the dynamic platform-matrix pattern used in `image.debian`/`image.alpine`/`image.python`, including filling in arm64's `v8` variant when a manifest omits it and failing when no known platform matches. In `chain`, both `build-link-1` and `build-link-2` reuse the single matrix resolved in `resolve-version` rather than re-inspecting their own (internally-published) parent image.
+- **Digest assembly** (workflow, chain): each matrix job uploads its digest as an artifact named `<prefix>-<platform>`; the assemble job fetches every expected artifact by exact name through the REST API (`actions: read`) and fails if one is missing, instead of using `actions/download-artifact` with a pattern, which only lists a run's first 1000 artifacts and silently dropped platforms in `image.python`.
 - **OCI labels:** `version` (the resolved release version), `source`, `title`, `description`, `licenses`, `authors`. Images that extend another image also carry `base.name`.
 
 ## Registries
