@@ -21,7 +21,7 @@ env:
 jobs:
   resolve-version:
     name: Resolve version and platforms
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     permissions:
       contents: read
     outputs:
