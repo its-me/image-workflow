@@ -151,7 +151,7 @@ jobs:
   assemble-link-1:
     name: Assemble link 1 in GHCR
     needs: [resolve-version, build-link-1]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     permissions:
       contents: read
       packages: write
@@ -190,8 +190,6 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-
-      - uses: docker/setup-buildx-action@v4
 
       - name: Resolve tags
         id: tags
@@ -315,7 +313,7 @@ jobs:
   assemble-link-2:
     name: Assemble link 2 in GHCR
     needs: [resolve-version, build-link-2]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     permissions:
       contents: read
       packages: write
@@ -354,8 +352,6 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-
-      - uses: docker/setup-buildx-action@v4
 
       - name: Resolve tags
         id: tags
