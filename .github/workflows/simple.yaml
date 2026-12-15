@@ -88,13 +88,27 @@ jobs:
           echo "list=$tags" >> $GITHUB_OUTPUT
 
       - name: Build and push
+        id: build
+        continue-on-error: true
         uses: docker/build-push-action@v7
-        with:
+        with: &build-build
           context: .
           file: Dockerfile.simple
           push: true
           build-args: VERSION=${{ needs.resolve-version.outputs.version }}
           tags: ghcr.io/its-me/${{ env.REPOSITORY }}:simple-${{ needs.resolve-version.outputs.version }}
+
+      # A transient registry error (e.g. a GHCR auth timeout while resolving
+      # the base image) fails a build; retry it once after a short pause.
+      - name: Wait before retrying build and push
+        if: steps.build.outcome == 'failure'
+        run: sleep 30
+
+      - name: Build and push (retry)
+        id: build-retry
+        if: steps.build.outcome == 'failure'
+        uses: docker/build-push-action@v7
+        with: *build-build
 
       - name: Tag latest
         if: needs.resolve-version.outputs.is_latest == 'true'

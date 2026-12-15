@@ -118,14 +118,27 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build and push by digest
+        continue-on-error: true
         id: build
         uses: docker/build-push-action@v7
-        with:
+        with: &build-link-1-build
           context: .
           file: Dockerfile.chain-link-1
           platforms: ${{ matrix.platform }}
           build-args: VERSION=${{ needs.resolve-version.outputs.version }}
           outputs: type=image,name=ghcr.io/its-me/${{ env.REPOSITORY }},push-by-digest=true,name-canonical=true,push=true
+
+      # A transient registry error (e.g. a GHCR auth timeout while resolving
+      # the base image) fails a build; retry it once after a short pause.
+      - name: Wait before retrying build and push by digest
+        if: steps.build.outcome == 'failure'
+        run: sleep 30
+
+      - name: Build and push by digest (retry)
+        id: build-retry
+        if: steps.build.outcome == 'failure'
+        uses: docker/build-push-action@v7
+        with: *build-link-1-build
 
       - name: Prepare
         env:
@@ -138,7 +151,7 @@ jobs:
           mkdir -p /tmp/digests
           touch "/tmp/digests/${DIGEST#sha256:}"
         env:
-          DIGEST: ${{ steps.build.outputs.digest }}
+          DIGEST: ${{ steps.build.outputs.digest || steps.build-retry.outputs.digest }}
 
       - name: Upload digest
         uses: actions/upload-artifact@v7
@@ -247,14 +260,27 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build and push by digest
+        continue-on-error: true
         id: build
         uses: docker/build-push-action@v7
-        with:
+        with: &build-link-2-build
           context: .
           file: Dockerfile.chain-link-2
           platforms: ${{ matrix.platform }}
           build-args: VERSION=${{ needs.resolve-version.outputs.version }}
           outputs: type=image,name=ghcr.io/its-me/${{ env.REPOSITORY }},push-by-digest=true,name-canonical=true,push=true
+
+      # A transient registry error (e.g. a GHCR auth timeout while resolving
+      # the base image) fails a build; retry it once after a short pause.
+      - name: Wait before retrying build and push by digest
+        if: steps.build.outcome == 'failure'
+        run: sleep 30
+
+      - name: Build and push by digest (retry)
+        id: build-retry
+        if: steps.build.outcome == 'failure'
+        uses: docker/build-push-action@v7
+        with: *build-link-2-build
 
       - name: Prepare
         env:
@@ -267,7 +293,7 @@ jobs:
           mkdir -p /tmp/digests
           touch "/tmp/digests/${DIGEST#sha256:}"
         env:
-          DIGEST: ${{ steps.build.outputs.digest }}
+          DIGEST: ${{ steps.build.outputs.digest || steps.build-retry.outputs.digest }}
 
       - name: Upload digest
         uses: actions/upload-artifact@v7
