@@ -48,14 +48,20 @@ Simple image: `linux/amd64`
 
 ## How it's built
 
-- A daily check dispatches all build workflows for every release of [its-me/dummy.releases](https://github.com/its-me/dummy.releases) that has no tag in this repository yet
+- A daily check at 05:30 UTC dispatches all build workflows for every release of [its-me/dummy.releases](https://github.com/its-me/dummy.releases) that has no tag in this repository yet
 - Every build is tied to a `v*` tag (or a manual dispatch naming one); ordinary pushes and pull requests build nothing
-- Builds run per platform, push by digest to GHCR, assemble a multi-arch manifest, then copy it to Docker Hub and Quay.io; the simple image skips the matrix and pushes directly
+- Each platform is built in its own job (natively on amd64 and arm64, under QEMU for the rest), pushed by digest to GHCR, and a failed build is retried once
+- An assemble job fetches every platform's digest by exact artifact name, creates the multi-arch manifest with all its tags in GHCR, and fails if any platform is missing
+- The manifest is then copied to Docker Hub and Quay.io
+- The simple image skips the matrix and the assemble step and pushes its tags directly in a single build
+- Assemble, copy and helper jobs run on the lightweight `ubuntu-slim` runner
 - The repository tag is created once the release is published everywhere, so a failed release is retried by the next check
-- These actions do the publishing:
+- These actions do the building and publishing:
 
   | Action | Purpose |
   |--------|---------|
+  | [its-me/action.image.assemble](https://github.com/its-me/action.image.assemble) | Assemble per-platform digests into a tagged multi-arch manifest |
+  | [its-me/action.image.build](https://github.com/its-me/action.image.build) | Build an image for one platform and push it by digest, or push tags directly, with one retry |
   | [its-me/action.image.mirror](https://github.com/its-me/action.image.mirror) | Copy image tags from GHCR to Docker Hub and Quay.io |
   | [its-me/action.hub.description](https://github.com/its-me/action.hub.description) | Update the Docker Hub repository description |
   | [its-me/action.quay.description](https://github.com/its-me/action.quay.description) | Update the Quay.io repository description |
